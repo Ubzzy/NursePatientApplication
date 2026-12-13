@@ -32,7 +32,7 @@ const userType = new GraphQLObjectType({
             firstName: { type: GraphQLString },
             lastName: { type: GraphQLString },
             email: { type: GraphQLString },
-            password: { type: GraphQLString },
+            password: { type: GraphQLString, resolve: () => null },
             isNurse: { type: GraphQLBoolean },
             token: { type: GraphQLString },
         };
@@ -57,7 +57,7 @@ const covid19Type = new GraphQLObjectType({
             _id: { type: GraphQLString },
             firstName: { type: GraphQLString },
             lastName: { type: GraphQLString },
-            symptoms: { type: GraphQLString },
+            symptoms: { type: new GraphQLList(GraphQLString) },
             submittedOn: { type: GraphQLString }
         };
     },
@@ -159,12 +159,27 @@ const queryType = new GraphQLObjectType({
             },
             records: {
                 type: new GraphQLList(vitalInformation),
+                args: {
+                    userId: { type: GraphQLString },
+                },
                 resolve: function (root, params, context) {
-                    if (!context.user || context.user.isNurse === true) {
+                    if (!context.user) {
                         throw new Error('not Authorized')
                     }
-
+                    if (context.user.isNurse === true) {
+                        if (!params.userId) return [];
+                        return VitalInformation.find({ userId: params.userId });
+                    }
                     return VitalInformation.find({ userId: context.user._id });
+                }
+            },
+            covid19Reports: {
+                type: new GraphQLList(covid19Type),
+                resolve: function (root, params, context) {
+                    if (!context.user || context.user.isNurse !== true) {
+                        throw new Error('not Authorized')
+                    }
+                    return Covid19.find().sort({ _id: -1 }).limit(20);
                 }
             },
             alerts: {
@@ -270,7 +285,11 @@ const mutation = new GraphQLObjectType({
                     password: { type: new GraphQLNonNull(GraphQLString) },
                     isNurse: { type: new GraphQLNonNull(GraphQLBoolean) }
                 },
-                resolve: function (root, params, context) {
+                resolve: async function (root, params, context) {
+                    const existing = await User.findOne({ email: params.email }).exec();
+                    if (existing) {
+                        throw new Error("An account with this email already exists");
+                    }
                     const user = new User(params);
                     const newUser = user.save();
                     if (!user) {
@@ -323,8 +342,8 @@ const mutation = new GraphQLObjectType({
                     return Tip.findByIdAndUpdate(params._id, {
                         message: params.message,
                         createdBy: params.createdBy
-                    }).then(console.log("Tip updated: " + params._id))
-                        .catch(err => next(err))
+                    }, { new: true }).then(console.log("Tip updated: " + params._id))
+                        .catch(err => { throw err })
                 }
             },
             updateAlert: {
@@ -337,7 +356,7 @@ const mutation = new GraphQLObjectType({
                         status: "resolved",
                         attendedBy: context.user,
                         resolvedOn: moment().format("DD-MM-YYYY hh:mm A")
-                    }).then().catch(err => next(err))
+                    }).then().catch(err => { throw err })
                 }
             },
             // Vitals Mutation
@@ -378,7 +397,7 @@ const mutation = new GraphQLObjectType({
                     submittedOn: { type: GraphQLString }
                 },
                 resolve: async function (root, params, context) {
-                    params.subittedOn = moment().format("DD-MM-YYYY");
+                    params.submittedOn = moment().format("DD-MM-YYYY");
                     const Coivd19 = new Covid19(params);
                     const newCovid19 = Coivd19.save();
                     if (!newCovid19) {

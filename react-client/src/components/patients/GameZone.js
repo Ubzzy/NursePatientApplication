@@ -1,41 +1,40 @@
 import React from "react";
-import Header from "../Header";
+import { homeFor, Page, PageHead, useUser } from "../ui";
 
-function Gamezone() {
-    function openLink(link) {
-        window.open(link, "_blank")
-    }
+const GAMES = [
+    {
+        title: "Fight Virus",
+        text: "Run a hospital and keep patients healthy while stopping COVID-19 from spreading.",
+        link: "https://www.calculators.org/games/fight-virus/",
+        image: "https://www.calculators.org/games/titles/fight-virus-game.png",
+    },
+    {
+        title: "Can I Eat It?",
+        text: "A quick quiz: decide whether each item is safe to eat.",
+        link: "https://www.calculators.org/games/can-i-eat-it/",
+        image: "https://www.calculators.org/games/titles/can-i-eat-it.png",
+    },
+];
 
+function GameZone() {
+    const user = useUser();
+    if (!user) return null;
     return (
-        <>
-            <Header/>
-            <div className="container mt-5">
-                <h2>Have fun with some Health Games</h2>
-                <div className="card-list">
-                    <div className="card" onClick={() => openLink("https://www.calculators.org/games/fight-virus/")}>
-                        <div className="card-header">
-                            <img src="https://www.calculators.org/games/titles/fight-virus-game.png" height="250px" width="250px"/>
+        <Page>
+            <PageHead back={{ to: homeFor(user), label: "Back to dashboard" }} title="Game zone" subtitle="Short games that teach healthy habits. They open in a new tab." />
+            <div className="tile-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
+                {GAMES.map((g) => (
+                    <a key={g.title} className="game-card text-reset text-decoration-none" href={g.link} target="_blank" rel="noreferrer">
+                        <img src={g.image} alt={g.title} />
+                        <div className="body">
+                            <h3 className="h5">{g.title} <i className="bi bi-box-arrow-up-right small text-secondary"></i></h3>
+                            <p>{g.text}</p>
                         </div>
-                        <div className="card-body">
-                            <h3 className="card-title">Fight Virus</h3>
-                            <p>Simulation game where a hospital <br/> operator tries to keep patients <br/>healthy while preventing <br/> COVID-19 from overwhelming <br/> the hospital.
-                            </p>
-                        </div>
-                    </div>
-                    <div className="card" onClick={() => openLink("https://www.calculators.org/games/can-i-eat-it/")}>
-                        <div className="card-header">
-                            <img src="https://www.calculators.org/games/titles/can-i-eat-it.png" height="250px" width="250px"/>
-                        </div>
-                        <div className="card-body">
-                            <h3 className="card-title">Can I Eat It?</h3>
-                            <p> Click yes or no if an <br/> item is edible or inedible.</p>
-                        </div>
-                    </div>
-                </div>
-
+                    </a>
+                ))}
             </div>
-        </>
+        </Page>
     );
 }
 
-export default Gamezone;
+export default GameZone;

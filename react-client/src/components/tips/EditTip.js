@@ -1,103 +1,54 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { gql, useQuery, useMutation } from '@apollo/client';
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { gql, useMutation, useQuery } from "@apollo/client";
+import { Page, PageHead, useUser } from "../ui";
+import TipForm from "./TipForm";
 
-import Form from 'react-bootstrap/Form';
-import Button from 'react-bootstrap/Button';
-import Header from '../Header';
-
-// GraphQL Query to Get tip
 const GET_TIP = gql`
     query getTip($_id: String!) {
-        tip(id: $_id) {
-            _id
-            message
-            createdBy
-        }
+        tip(id: $_id) { _id message createdBy }
     }
 `;
 
-// GraphQL Query to Update tip
 const UPDATE_TIP = gql`
-    mutation UpdateTip($_id: String!, $message: String!, $createdBy:String!) {
-        updateTip(_id: $_id, message: $message, createdBy: $createdBy) {
-            _id
-        }
+    mutation UpdateTip($_id: String!, $message: String!, $createdBy: String!) {
+        updateTip(_id: $_id, message: $message, createdBy: $createdBy) { _id message createdBy }
     }
 `;
 
 function EditTip() {
-    let { id } = useParams();
-    let navigate = useNavigate();
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const user = useUser("nurse");
+    const [tip, setTip] = useState({ message: "", createdBy: "" });
+    const [error, setError] = useState("");
+    const { data, loading } = useQuery(GET_TIP, { variables: { _id: id }, fetchPolicy: "network-only" });
+    const [updateTip, { loading: saving }] = useMutation(UPDATE_TIP);
 
-    // Hook to store and modify student data
-    const [tip, setTip] = useState('');
-
-    // Hook to get tip using apollo's useQuery
-    const { data: getTipData, loading: getTipLoading, error: getTipError } = useQuery(GET_TIP, { variables: { _id: id } })
-
-    // fetch tip details
     useEffect(() => {
-        if (getTipData) {
-            setTip(getTipData.tip)
-        }
-    }, [getTipData])
+        if (data && data.tip) setTip(data.tip);
+    }, [data]);
 
-    // Hook to Update tip using apollo's useMutation
-    const [updateTip, { loading: updateLoading, error: updateError, data: updateData }] = useMutation(UPDATE_TIP)
+    if (!user) return null;
 
-    // Update tip and redirect
-    const saveTip = (e) => {
+    const save = async (e) => {
         e.preventDefault();
-        updateTip({
-            variables: {
-                _id: id,
-                message: tip.message,
-                createdBy: tip.createdBy
-            }
-        })
-
-        if (updateLoading) return <p>Updating Tip...</p>;
-        if (updateError) return <p>Error Updating Tip:  ${updateError.message}</p>;
-
-        navigate('/tips')
+        try {
+            await updateTip({ variables: { _id: id, message: tip.message, createdBy: tip.createdBy } });
+            navigate("/tips/details/" + id);
+        } catch (err) {
+            setError("Couldn't save your changes. Please try again.");
+        }
     };
 
-    if (getTipLoading) return <p>Loading Tip...</p>;
-    if (getTipError) return <p>Error Loading Tip:  ${getTipError.message}</p>;
-
-    //runs when user enters a field
-    const onChange = (e) => {
-        e.persist();
-        setTip({ ...tip, [e.target.name]: e.target.value });
-    }
-
-    const cancel = () => {
-        navigate('/tips')
-    }
-
     return (
-        <>
-            <Header/>
-            <h2 className='text-center m-2'>Edit Tip Details</h2>
-            <Form onSubmit={saveTip} className='w-75 m-auto pt-0 p-5'>
-                <Form.Group className='m-3'>
-                    <Form.Label>Message</Form.Label>
-                    <Form.Control type="text" name="message" id="message" placeholder="Enter a helpful tip for the patients" value={tip.message} onChange={onChange} />
-                </Form.Group>
-                <Form.Group className='m-3'>
-                    <Form.Label>Created By</Form.Label>
-                    <Form.Control type="text" name="createdBy" id="createdBy" placeholder="Enter your Name" value={tip.createdBy} onChange={onChange} />
-                </Form.Group>
-                <Button variant="success"  className='me-2' type="submit">
-                    Add Tip
-                </Button>
-                <Button variant="danger" onClick={cancel}>
-                    Cancel
-                </Button>
-            </Form>
-        </>
-    )
+        <Page narrow>
+            <PageHead back={{ to: "/tips/details/" + id, label: "Back to tip" }} title="Edit tip" />
+            {loading ? <div className="panel empty">Loading…</div> : (
+                <TipForm tip={tip} onChange={setTip} onSubmit={save} onCancel={() => navigate("/tips/details/" + id)} saving={saving} submitLabel="Save changes" error={error} />
+            )}
+        </Page>
+    );
 }
 
-export default EditTip
+export default EditTip;

@@ -1,76 +1,66 @@
-import React, {useEffect, useState} from "react";
-import {Link, useNavigate} from "react-router-dom";
-
-// Bootstrap
-import "bootstrap/dist/css/bootstrap.min.css";
+import React, { useEffect, useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
 import Navbar from "react-bootstrap/Navbar";
 import Nav from "react-bootstrap/Nav";
+import Container from "react-bootstrap/Container";
 
 function Header() {
-
     const navigate = useNavigate();
-    const [user, setUser] = useState()
+    const [user, setUser] = useState();
 
-    //check if the user already logged-in
-    const readCookie = async () => {
-        const userData = JSON.parse(window.localStorage.getItem("user"));
-        setUser(userData)
+    // send visitors who aren't logged in back to the login page
+    useEffect(() => {
+        const userData = JSON.parse(window.localStorage.getItem("user") || "null");
+        setUser(userData);
         if (!userData) {
             navigate("/");
         }
-    };
-
-    //runs the first time the view is rendered
-    //to check if user is signed in
-    useEffect(() => {
-        readCookie();
-    }, []); //only the first render 
+    }, [navigate]);
 
     function logout() {
         window.localStorage.clear();
         navigate("/");
     }
 
-    return (
-        <Navbar bg="dark" variant="dark" expand="lg">
-            <Navbar.Brand className="ms-4">
-                Centennial Collage Hospital
-            </Navbar.Brand>
-            <Navbar.Toggle aria-controls="basic-navbar-nav"/>
-            <Navbar.Collapse id="basic-navbar-nav">
-                <Nav className="ms-auto me-4">
-                    {/* Nurse  */}
-                    {user && user.isNurse == true && <>
-                        <Nav.Link as={Link} to="/nurse-dashboard">
-                            Dashboard
-                        </Nav.Link>
-                        <Nav.Link as={Link} to="/add-user">
-                            Add User
-                        </Nav.Link>
-                    </>
-                    }
-                    {/* Patient */}
-                    {user && user.isNurse == false && <>
-                        <Nav.Link as={Link} to="/dashboard">
-                            Dashboard
-                        </Nav.Link>
-                        <Nav.Link as={Link} to="/daily-tip">
-                            Daily Tip
-                        </Nav.Link>
-                        <Nav.Link as={Link} to="/game-zone">
-                            Game Zone
-                        </Nav.Link>
-                        <Nav.Link as={Link} to="/vital-information">
-                            Vital Information
-                        </Nav.Link>
-                    </>
-                    }
+    const link = (to, label, end) => (
+        <Nav.Link as={NavLink} to={to} end={end}>{label}</Nav.Link>
+    );
 
-                    <button className="btn btn-secondary" onClick={() => logout()}>
-                        Logout
-                    </button>
-                </Nav>
-            </Navbar.Collapse>
+    return (
+        <Navbar expand="lg" className="app-nav" sticky="top">
+            <Container fluid className="px-4">
+                <Navbar.Brand as={NavLink} to={user && user.isNurse ? "/nurse-dashboard" : "/dashboard"}>
+                    <span className="brand-mark"><i className="bi bi-heart-pulse"></i></span>
+                    Nurse Patient Portal
+                </Navbar.Brand>
+                <Navbar.Toggle aria-controls="main-nav" />
+                <Navbar.Collapse id="main-nav">
+                    <Nav className="ms-auto align-items-lg-center gap-1">
+                        {user && user.isNurse === true && <>
+                            {link("/nurse-dashboard", "Dashboard")}
+                            {link("/vital-information", "Record vitals")}
+                            {link("/covid19", "COVID check")}
+                            {link("/tips", "Health tips")}
+                            {link("/add-user", "Add user")}
+                        </>}
+                        {user && user.isNurse === false && <>
+                            {link("/dashboard", "Dashboard")}
+                            {link("/vital-information", "My vitals")}
+                            {link("/daily-tip", "Daily tip")}
+                            {link("/covid19", "COVID check")}
+                            {link("/game-zone", "Game zone")}
+                        </>}
+                        {user && (
+                            <span className="role-badge ms-lg-3 my-2 my-lg-0">
+                                {user.firstName} · {user.isNurse ? "Nurse" : "Patient"}
+                            </span>
+                        )}
+                        <button className="btn btn-outline-secondary btn-sm ms-lg-2" onClick={logout}>
+                            <i className="bi bi-box-arrow-right"></i> Log out
+                        </button>
+                    </Nav>
+                </Navbar.Collapse>
+            </Container>
         </Navbar>
     );
 }

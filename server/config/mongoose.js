@@ -1,4 +1,5 @@
 let mongoose = require("mongoose");
+mongoose.set("strictQuery", false);
 
 module.exports = function () {
     // Set up MongoDb Connection
@@ -6,7 +7,10 @@ module.exports = function () {
         .connect(process.env.DB_URI, {
             useNewUrlParser: true,
         })
-        .then(() => console.log("MongoDB Connected Successfully!"))
+        .then(() => {
+            console.log("MongoDB Connected Successfully!");
+            require("../seed")();
+        })
         .catch((e) => console.log("DB Connection Error: " + e));
 
     // Return DB Connection

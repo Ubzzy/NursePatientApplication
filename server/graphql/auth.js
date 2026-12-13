@@ -8,18 +8,15 @@ module.exports.authorization = async function (req, res, next) {
             let val = jwt.verify(token, process.env.SECRET_KEY);
             
             const user = await User.findById(val._id).exec();
-            if (!user) {
-                return res.status(500).send("User does not exists.");
-            }
-            req.user = user;
-            next();
+            req.user = user || undefined;
+            return next();
         } else {
             next();
             // return res.status(500).send("Not authorized!");
         }
     } catch (e) {
-        console.log(e)
-        return res.status(400).send("Not authorized!");
+        // An old or invalid token: carry on as a logged-out visitor
+        next();
     }
 
 };

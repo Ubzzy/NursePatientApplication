@@ -1,152 +1,108 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { gql, useMutation } from '@apollo/client';
-
-import Form from "react-bootstrap/Form";
-import Button from "react-bootstrap/Button";
-import ListGroup from "react-bootstrap/ListGroup";
-import Header from "../Header";
+import { gql, useMutation, useQuery } from "@apollo/client";
+import { homeFor, Page, PageHead, useUser } from "../ui";
 
 const ADD_COVID19 = gql`
-  mutation AddCovid19($firstName: String!, $lastName: String!, $symptoms: [String], $submittedOn: String) {
-    addCovid19(firstName: $firstName, lastName: $lastName, symptoms: $symptoms, submittedOn: $submittedOn) {
-      _id
+    mutation AddCovid19($firstName: String!, $lastName: String!, $symptoms: [String], $submittedOn: String) {
+        addCovid19(firstName: $firstName, lastName: $lastName, symptoms: $symptoms, submittedOn: $submittedOn) { _id }
     }
-  }
 `;
 
-const Covid19 = () => {
+const GET_PATIENTS = gql`
+    query patients { patients { _id firstName lastName } }
+`;
 
-  useEffect(() => {
-    readCookie()
-  }, []); //only the first render
+const SYMPTOMS = [
+    ["fever", "Fever", "thermometer-high"],
+    ["cough", "Cough", "wind"],
+    ["shortness_of_breath", "Shortness of breath", "lungs"],
+    ["fatigue", "Fatigue", "battery-half"],
+    ["body_aches", "Body aches", "bandaid"],
+    ["loss_of_taste_or_smell", "Loss of taste or smell", "cup-hot"],
+    ["sore_throat", "Sore throat", "chat-left-dots"],
+    ["diarrhea", "Diarrhea", "droplet"],
+    ["headache", "Headache", "emoji-dizzy"],
+];
 
-  const [user, setUser] = useState();
-  const [symptoms, setSymptoms] = useState([]);
+function Covid19() {
+    const navigate = useNavigate();
+    const user = useUser();
+    const [symptoms, setSymptoms] = useState([]);
+    const [patientId, setPatientId] = useState("");
+    const [done, setDone] = useState("");
+    const [error, setError] = useState("");
+    const [addCovid19, { loading }] = useMutation(ADD_COVID19);
+    const { data: patientsData } = useQuery(GET_PATIENTS, { skip: !user || !user.isNurse });
 
-  const navigate = useNavigate();
+    if (!user) return null;
 
-  // GraphQL Mutation using apollo hook
-  const [addCovid19, { loading, error, data }] = useMutation(ADD_COVID19);
+    const toggle = (value) => {
+        setSymptoms(symptoms.includes(value) ? symptoms.filter((s) => s !== value) : [...symptoms, value]);
+    };
 
-  if (loading) return <p>Adding User...</p>;
-  if (error) return <p>Error :  ${error.message}</p>;
-  if (data) {
-    console.log("Covid19 symptoms submitted: " + JSON.stringify.data)
-    user.isNurse ? (
-      navigate('/nurse-dashboard')
-    ) : (
-      navigate('/dashboard')
-    )
-  }
+    const submit = async (e) => {
+        e.preventDefault();
+        setError("");
+        let person = user;
+        if (user.isNurse) {
+            person = patientsData && patientsData.patients.find((p) => p._id === patientId);
+            if (!person) return setError("Pick a patient first.");
+        }
+        try {
+            await addCovid19({ variables: { firstName: person.firstName, lastName: person.lastName, symptoms, submittedOn: "" } });
+            setDone(symptoms.length
+                ? `Check-in saved with ${symptoms.length} symptom${symptoms.length > 1 ? "s" : ""}. A nurse will review it.`
+                : "Check-in saved with no symptoms. Glad you're feeling well!");
+            setSymptoms([]);
+        } catch (err) {
+            setError("Couldn't save the check-in. Please try again.");
+        }
+    };
 
-  // Add User to DB
-  const submitForm = (e) => {
-    e.preventDefault();
-    console.log(symptoms)
-    addCovid19({
-      variables: {
-        firstName: user.firstName,
-        lastName: user.lastName,
-        symptoms: symptoms,
-        submittedOn: ''
-      }
-    })
-  };
+    return (
+        <Page narrow>
+            <PageHead
+                back={{ to: homeFor(user), label: "Back to dashboard" }}
+                title="COVID-19 check-in"
+                subtitle={user.isNurse ? "Log the symptoms a patient reports." : "Tick any symptoms you have right now. Leave them all blank if you feel fine."}
+            />
+            {done && (
+                <div className="alert alert-success d-flex justify-content-between align-items-center">
+                    <span><i className="bi bi-check-circle me-2"></i>{done}</span>
+                    <button className="btn btn-sm btn-outline-success" onClick={() => navigate(homeFor(user))}>Done</button>
+                </div>
+            )}
+            <form className="panel" onSubmit={submit}>
+                {user.isNurse && (
+                    <div className="mb-4">
+                        <label className="form-label" htmlFor="patient">Patient</label>
+                        <select id="patient" className="form-select" value={patientId} onChange={(e) => setPatientId(e.target.value)}>
+                            <option value="">Select a patient</option>
+                            {patientsData && patientsData.patients.map((p) => (
+                                <option key={p._id} value={p._id}>{p.firstName} {p.lastName}</option>
+                            ))}
+                        </select>
+                    </div>
+                )}
+                <div className="symptom-grid mb-4">
+                    {SYMPTOMS.map(([value, label, icon]) => (
+                        <div key={value} role="checkbox" aria-checked={symptoms.includes(value)} tabIndex={0}
+                            className={"symptom" + (symptoms.includes(value) ? " on" : "")}
+                            onClick={() => toggle(value)}
+                            onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), toggle(value))}>
+                            <i className={"bi bi-" + (symptoms.includes(value) ? "check-circle-fill text-success" : icon)}></i>
+                            {label}
+                        </div>
+                    ))}
+                </div>
+                {error && <div className="alert alert-danger py-2">{error}</div>}
+                <button type="submit" className="btn btn-brand px-4" disabled={loading}>
+                    {loading ? "Saving…" : `Submit check-in${symptoms.length ? ` (${symptoms.length})` : ""}`}
+                </button>
+            </form>
+        </Page>
+    );
+}
 
-  const handleChange = (e) => {
-    if (e.target.checked) {
-      setSymptoms([...symptoms, e.target.value]);
-    } else {
-      setSymptoms(symptoms.filter((symptom) => symptom !== e.target.value));
-    }
-  };
-
-  //check if the user already logged-in
-  const readCookie = async () => {
-    const userData = JSON.parse(window.localStorage.getItem("user"));
-    setUser(userData)
-    if (!userData) {
-      navigate("/");
-    }
-  };
-
-  return (
-    <>
-      <Header />
-      <h2 className='text-center m-2'>Covid Symptoms</h2>
-      <Form className="w-50 m-auto p-4 rounded bg-dark text-light" >
-        <p>Please check any symptoms that you are currently experiencing:</p>
-        <Form.Group>
-          <Form.Check
-            type="checkbox"
-            value="fever"
-            label="Fever"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="cough"
-            label="Cough"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="shortness_of_breath"
-            label="Shortness of breath"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="fatigue"
-            label="Fatigue"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="body_aches"
-            label="Body aches"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="loss_of_taste_or_smell"
-            label="Loss of taste or smell"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="sore_throat"
-            label="Sore throat"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="diarrhea"
-            label="Diarrhea"
-            onChange={handleChange}
-          />
-          <Form.Check
-            type="checkbox"
-            value="headache"
-            label="Headache"
-            onChange={handleChange}
-          />
-        </Form.Group>
-
-        <p>You have selected the following symptoms:</p>
-        <ListGroup>
-          {symptoms.map((symptom, index) => (
-            <ListGroup.Item key={index}>{symptom}</ListGroup.Item>
-          ))}
-        </ListGroup>
-
-        <Button variant="success" className='w-100 mt-4' onClick={submitForm}>
-          Submit Symptoms
-        </Button>
-      </Form>
-    </>
-  );
-};
-
-export default Covid19
+export default Covid19;

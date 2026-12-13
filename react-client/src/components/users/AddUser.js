@@ -1,108 +1,89 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { gql, useMutation } from '@apollo/client';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { gql, useMutation } from "@apollo/client";
+import { Page, PageHead, useUser } from "../ui";
 
-import Form from 'react-bootstrap/Form';
-import Button from 'react-bootstrap/Button';
-import Header from '../Header';
-
-// GraphQL mutation to add user
 const ADD_USER = gql`
-mutation AddUser($firstName: String!, $lastName: String!, $email: String!, $password: String!, $isNurse: Boolean!) {
-    addUser(firstName: $firstName, lastName: $lastName, email: $email, password: $password, isNurse: $isNurse) {
-      _id
+    mutation AddUser($firstName: String!, $lastName: String!, $email: String!, $password: String!, $isNurse: Boolean!) {
+        addUser(firstName: $firstName, lastName: $lastName, email: $email, password: $password, isNurse: $isNurse) {
+            _id
+            firstName
+        }
     }
-  }
-`
+`;
+
+const EMPTY = { firstName: "", lastName: "", email: "", password: "" };
 
 function AddUser() {
-    let navigate = useNavigate();
-
-    // Hook to store user data
-    const [user, setUser] = useState('');
+    const navigate = useNavigate();
+    const user = useUser("nurse");
+    const [form, setForm] = useState(EMPTY);
     const [isNurse, setIsNurse] = useState(false);
+    const [done, setDone] = useState("");
+    const [error, setError] = useState("");
+    const [addUser, { loading }] = useMutation(ADD_USER);
 
-    // GraphQL Mutation using apollo hook
-    const [addUser, { loading, error, data }] = useMutation(ADD_USER);
+    if (!user) return null;
 
-    if (loading) return <p>Adding User...</p>;
-    if (error) return <p>Error :  ${error.message}</p>;
-    if (data) {
-        console.log("user added: " + JSON.stringify.data)
-        navigate('/nurse-dashboard')
-    }
+    const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-    // Add User to DB
-    const saveUser = (e) => {
+    const save = async (e) => {
         e.preventDefault();
-        addUser({
-            variables: {
-                firstName: user.firstName,
-                lastName: user.lastName,
-                email: user.email,
-                password: user.password,
-                isNurse: isNurse
-            }
-        })
-    };
-
-    //runs when user enters a field
-    const onChange = (e) => {
-        e.persist();
-        setUser({ ...user, [e.target.name]: e.target.value });
-    }
-    // isNurse Checkbox
-    const handleCheckbox = (e) => {
-        if (e.target.checked) {
-            setIsNurse(true);
-        } else {
-            setIsNurse(false);
+        setError("");
+        setDone("");
+        if (form.password.length < 7) return setError("The password needs at least 7 characters.");
+        try {
+            await addUser({ variables: { ...form, isNurse } });
+            setDone(`${form.firstName}'s ${isNurse ? "nurse" : "patient"} account is ready. They can log in now.`);
+            setForm(EMPTY);
+        } catch (err) {
+            setError(err.message.includes("already exists") ? "An account with this email already exists." : "Couldn't create the account. Please try again.");
         }
     };
 
-    const cancel = () => {
-        navigate('/nurse-dashboard')
-    }
-
     return (
-        <>
-            <Header />
-            <h2 className='text-center m-2'>Add a User</h2>
-            <Form onSubmit={saveUser} className='w-75 m-auto pt-0 p-5'>
-                <Form.Group className='m-3'>
-                    <Form.Label>First Name</Form.Label>
-                    <Form.Control type="text" name="firstName" id="firstName" placeholder="Enter First Name" value={user.firstName} onChange={onChange} />
-                </Form.Group>
-                <Form.Group className='m-3'>
-                    <Form.Label>Last Name</Form.Label>
-                    <Form.Control type="text" name="lastName" id="lastName" placeholder="Enter Last Name" value={user.lastName} onChange={onChange} />
-                </Form.Group>
-                <Form.Group className='m-3'>
-                    <Form.Label>Email</Form.Label>
-                    <Form.Control type="email" name="email" id="email" placeholder="Enter Email" value={user.email} onChange={onChange} />
-                </Form.Group>
-                <Form.Group className='m-3'>
-                    <Form.Label>Password</Form.Label>
-                    <Form.Control type="password" name="password" id="password" placeholder="Enter password" value={user.password} onChange={onChange} />
-                </Form.Group>
-                <Form.Group className='m-3'>
-                    <Form.Check
-                        type="checkbox"
-                        label="Is Nurse"
-                        checked={isNurse}
-                        onChange={handleCheckbox}
-                    />
-                </Form.Group>
-
-                <Button variant="success"  className='me-2' type="submit">
-                    Add User
-                </Button>
-                <Button variant="danger" onClick={cancel}>
-                    Cancel
-                </Button>
-            </Form>
-        </>
-    )
+        <Page narrow>
+            <PageHead back={{ to: "/nurse-dashboard", label: "Back to dashboard" }} title="Add a user" subtitle="Create an account for a new patient or another nurse." />
+            {done && <div className="alert alert-success"><i className="bi bi-check-circle me-2"></i>{done}</div>}
+            <form className="panel" onSubmit={save}>
+                <div className="mb-4">
+                    <label className="form-label d-block">Account type</label>
+                    <div className="btn-group" role="group">
+                        <button type="button" className={"btn " + (!isNurse ? "btn-brand" : "btn-outline-brand")} onClick={() => setIsNurse(false)}>
+                            <i className="bi bi-person"></i> Patient
+                        </button>
+                        <button type="button" className={"btn " + (isNurse ? "btn-brand" : "btn-outline-brand")} onClick={() => setIsNurse(true)}>
+                            <i className="bi bi-heart-pulse"></i> Nurse
+                        </button>
+                    </div>
+                </div>
+                <div className="row">
+                    <div className="col-md-6 mb-3">
+                        <label className="form-label" htmlFor="firstName">First name</label>
+                        <input className="form-control" id="firstName" name="firstName" value={form.firstName} onChange={set} required />
+                    </div>
+                    <div className="col-md-6 mb-3">
+                        <label className="form-label" htmlFor="lastName">Last name</label>
+                        <input className="form-control" id="lastName" name="lastName" value={form.lastName} onChange={set} required />
+                    </div>
+                    <div className="col-md-6 mb-3">
+                        <label className="form-label" htmlFor="email">Email</label>
+                        <input className="form-control" type="email" id="email" name="email" value={form.email} onChange={set} required />
+                    </div>
+                    <div className="col-md-6 mb-3">
+                        <label className="form-label" htmlFor="password">Password</label>
+                        <input className="form-control" type="password" id="password" name="password" value={form.password} onChange={set} required />
+                        <div className="form-text">At least 7 characters.</div>
+                    </div>
+                </div>
+                {error && <div className="alert alert-danger py-2">{error}</div>}
+                <div className="d-flex gap-2">
+                    <button type="submit" className="btn btn-brand px-4" disabled={loading}>{loading ? "Creating…" : "Create account"}</button>
+                    <button type="button" className="btn btn-outline-secondary" onClick={() => navigate("/nurse-dashboard")}>Cancel</button>
+                </div>
+            </form>
+        </Page>
+    );
 }
 
-export default AddUser
+export default AddUser;

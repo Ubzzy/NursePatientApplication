@@ -1,170 +1,80 @@
-import React, {useEffect, useState} from "react";
-import Header from "../Header";
-import {useNavigate} from "react-router-dom";
-import {gql, useLazyQuery, useQuery} from "@apollo/client";
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { gql, useLazyQuery, useQuery } from "@apollo/client";
+import { Page, Tile, useUser, VitalsTable } from "../ui";
 
 const GET_PATIENT_RECORDS = gql`
     query getPatientVitalRecords {
-        records {
-            _id
-            cp
-            userId
-            trestbps
-            chol
-            fps
-            restecg
-            thalch
-            exang
-            oldpeak
-            slope
-            thal
-            target
-            recordDate
-        }
+        records { _id recordDate cp trestbps chol fps thalch target }
     }
 `;
 
 const ADD_ALERT = gql`
     query addAlert {
-        addAlert {
-            _id
-            userId
-            status
-            attendedBy
-            alertedOn
-        }
+        addAlert { _id alertedOn }
     }
-`
+`;
 
 function Dashboard() {
     const navigate = useNavigate();
-    const [user, setUser] = useState();
-    const [records, setRecords] = useState();
-    const {loading: tipsLoading, error: tipsError, data: tipsData, refetch} = useQuery(GET_PATIENT_RECORDS);
-    const [saveAlert, {loading: alertLoading, error: alertError, data: saveAlertData}] = useLazyQuery(ADD_ALERT);
+    const user = useUser("patient");
+    const { data, loading, error } = useQuery(GET_PATIENT_RECORDS, { fetchPolicy: "network-only" });
+    const [saveAlert, { loading: alerting }] = useLazyQuery(ADD_ALERT, { fetchPolicy: "network-only" });
+    const [confirming, setConfirming] = useState(false);
+    const [alertSent, setAlertSent] = useState("");
 
-    //check if the user already logged-in
-    const readCookie = async () => {
-        const userData = JSON.parse(window.localStorage.getItem("user"));
-        setUser(userData)
-        if (!userData) {
-            navigate("/");
+    if (!user) return null;
+
+    const sendAlert = async () => {
+        const result = await saveAlert();
+        setConfirming(false);
+        if (result.data) {
+            setAlertSent(`Your nurse has been alerted at ${result.data.addAlert.alertedOn}. Someone will be with you shortly.`);
+        } else {
+            setAlertSent("");
+            window.scrollTo(0, 0);
         }
     };
 
-    function openLink(link) {
-        navigate("/" + link);
-    }
-
-    function sendAlertToNurse() {
-        saveAlert().then(result => {
-            alert("Nurse alerted!")
-        });
-    }
-
-    useEffect(() => {
-        readCookie();
-        refetch().then(result => {
-            setRecords(result.data.records);
-        });
-    }, []); //only the first render 
+    const records = data ? data.records : [];
+    const latest = records.length ? records[records.length - 1] : null;
 
     return (
-        <>
-            <Header/> {
-            user &&
-            (
-                <>
-                    <div className="jumbotron p-3 p-md-5 text-white bg-dark">
-                        <div className="col-md-6 px-0">
-                            <h1 className="display-4 font-italic">Hello {user.firstName}!</h1>
-                            <p className="lead my-3">Welcome to Centennial collage Hospital!</p>
-                            <p className="lead my-3">Feeling Bored! Checkout below activities!</p>
-                        </div>
-                    </div>
-                    <div className="card-list">
-                        <div className="card" style={{
-                            height: "120px",
-                            width: "200px",
-                            marginRight: "10px",
-                            backgroundColor: "#d3d3d3"
-                        }} onClick={() => openLink("daily-tip")}>
-                            <div className="card-body">
-                                <h5 className="card-title">Check Out Daily Tip</h5>
-                            </div>
-                        </div>
-                        <div className="card" style={{
-                            height: "120px",
-                            width: "200px",
-                            marginRight: "10px",
-                            backgroundColor: "lightcoral"
-                        }} onClick={() => openLink("vital-information")}>
-                            <div className="card-body">
-                                <h5 className="card-title">Add your Vital Information</h5>
-                            </div>
-                        </div>
-                        <div className="card" style={{
-                            height: "120px",
-                            width: "200px",
-                            marginRight: "10px",
-                            backgroundColor: "khaki"
-                        }} onClick={() => openLink("covid19")}>
-                            <div className="card-body">
-                                <h5 className="card-title">Submit your Covid Symptoms</h5>
-                            </div>
-                        </div>
-                        <div className="card" style={{
-                            height: "120px",
-                            width: "200px",
-                            marginRight: "10px",
-                            backgroundColor: "indianred"
-                        }} onClick={() => {
-                            sendAlertToNurse()
-                        }}>
-                            <div className="card-body">
-                                <h5 className="card-title">In Trouble! Call our nurse.</h5>
-                            </div>
-                        </div>
-                        <div className="card" style={{
-                            height: "120px",
-                            width: "200px",
-                            marginRight: "10px",
-                            backgroundColor: "lightsalmon"
-                        }} onClick={() => openLink("game-zone")}>
-                            <div className="card-body">
-                                <h5 className="card-title">Improve your knowledge with our PlayZone</h5>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="container mt-5">
-                        <h3 className="p-3 mb-2 bg-secondary text-white">Vital Records</h3>
-                        <table className="table table-hover">
-                            <thead>
-                            <tr>
-                                <th scope="col">#</th>
-                                <th scope="col">Date</th>
-                                <th scope="col">Cholesterol</th>
-                                <th scope="col">Fasting Blood Sugar</th>
-                                <th scope="col">Rest ECG</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            {records && records.map((item, index) => (
-                                <tr key={item._id}>
-                                    <td>{index + 1}</td>
-                                    <td>{item.recordDate}</td>
-                                    <td>{item.cp}</td>
-                                    <td>{item.fps}</td>
-                                    <td>{item.restecg}</td>
-                                </tr>
-                            ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )
-        }
-        </>
+        <Page>
+            <div className="hero">
+                <h1>Hi {user.firstName}, how are you feeling today?</h1>
+                <p>{latest ? `Your last check-in was on ${latest.recordDate}.` : "Add your first vitals reading to start tracking your heart health."}</p>
+            </div>
+
+            {alertSent && <div className="alert alert-success"><i className="bi bi-check-circle me-2"></i>{alertSent}</div>}
+            {confirming && (
+                <div className="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span><strong>Alert your nurse now?</strong> They'll see it on their dashboard right away.</span>
+                    <span>
+                        <button className="btn btn-danger btn-sm me-2" disabled={alerting} onClick={sendAlert}>Yes, alert my nurse</button>
+                        <button className="btn btn-outline-secondary btn-sm" onClick={() => setConfirming(false)}>Cancel</button>
+                    </span>
+                </div>
+            )}
+
+            <div className="tile-grid">
+                <Tile danger icon="bell" title="I need help" text="Send an emergency alert to your nurse." onClick={() => { setAlertSent(""); setConfirming(true); }} />
+                <Tile icon="activity" title="Log my vitals" text="Record blood pressure, cholesterol and heart rate." onClick={() => navigate("/vital-information")} />
+                <Tile icon="clipboard2-pulse" title="COVID check" text="Tell your nurse about any symptoms." onClick={() => navigate("/covid19")} />
+                <Tile icon="lightbulb" title="Daily tip" text="A quick health tip from your nurse." onClick={() => navigate("/daily-tip")} />
+                <Tile icon="controller" title="Game zone" text="Learn about your health with short games." onClick={() => navigate("/game-zone")} />
+            </div>
+
+            <div className="panel">
+                <div className="panel-title">
+                    <h2><i className="bi bi-activity me-2"></i>My vital records</h2>
+                    <button className="btn btn-sm btn-outline-brand" onClick={() => navigate("/vital-information")}><i className="bi bi-plus"></i> Add reading</button>
+                </div>
+                {error ? <div className="empty">Couldn't load your records. Try refreshing in a moment.</div>
+                    : loading ? <div className="empty">Loading…</div>
+                        : <VitalsTable records={records} />}
+            </div>
+        </Page>
     );
 }
 

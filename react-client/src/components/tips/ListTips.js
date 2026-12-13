@@ -1,71 +1,48 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom';
+import React from "react";
+import { useNavigate } from "react-router-dom";
 import { gql, useQuery } from "@apollo/client";
+import { Page, PageHead, useUser } from "../ui";
 
-import Header from "../Header";
-
-import Table from 'react-bootstrap/Table'
-import Button from 'react-bootstrap/Button'
-
-// GraphQL Query to get all tips
-const GET_TIPS = gql`
-    query getAlltips{
-        tips {
-            _id
-            message
-            createdBy
-        }
+export const GET_TIPS = gql`
+    query getAlltips {
+        tips { _id message createdBy }
     }
 `;
 
 function ListTips() {
-    let navigate = useNavigate();
+    const navigate = useNavigate();
+    const user = useUser("nurse");
+    const { data, loading, error } = useQuery(GET_TIPS, { fetchPolicy: "network-only" });
 
-    // Hook to store all tip data
-    const [tips, setTips] = useState([])
+    if (!user) return null;
+    const tips = data ? data.tips : [];
 
-    // Hook to get data using apollo's useQuery
-    const { loading: tipsLoading, error: tipsError, data: tipsData, refetch } = useQuery(GET_TIPS)
-
-    // Fetch and store tips on initial load
-    useEffect(() => {
-        refetch()
-        if (tipsData) {
-            setTips(tipsData.tips)
-        }
-    }, [tipsData])
-    // Navigation Routes
-    const tipDetails = (id) => { navigate('/tips/details/' + id) }
-    const addTip = () => { navigate('/tips/add') }
-
-    // Return table of tips
     return (
-        <>
-            <Header />
-            <h1 className='text-center m-2'>List of all tips</h1>
-            <div className='m-5'>
-                <Button variant="primary" className='mb-2' onClick={addTip}>
-                    Add Tip
-                </Button>
-                <Table className='table' hover>
-                    <thead className='table-dark'>
-                        <tr>
-                            <th scope="col">Message</th>
-                            <th scope="col">Created By</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {tips.map((tip) => (
-                            <tr key={tip._id} onClick={() => { tipDetails(tip._id) }}>
-                                <td>{tip.message}</td>
-                                <td>{tip.createdBy}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </Table>
+        <Page>
+            <PageHead back={{ to: "/nurse-dashboard", label: "Back to dashboard" }} title="Health tips" subtitle="Patients see one of these at random as their tip of the day." />
+            <div className="panel">
+                <div className="panel-title">
+                    <h2>{loading ? "Loading…" : `${tips.length} tip${tips.length === 1 ? "" : "s"}`}</h2>
+                    <button className="btn btn-brand" onClick={() => navigate("/tips/add")}><i className="bi bi-plus-lg"></i> New tip</button>
+                </div>
+                {error && <div className="alert alert-danger">Couldn't load tips. Try refreshing in a moment.</div>}
+                {!loading && tips.length === 0 ? <div className="empty">No tips yet. Add the first one.</div> : (
+                    <table className="table table-clean table-hover">
+                        <thead><tr><th>Tip</th><th>Written by</th><th></th></tr></thead>
+                        <tbody>
+                            {tips.map((tip) => (
+                                <tr key={tip._id} className="clickable-row" onClick={() => navigate("/tips/details/" + tip._id)}>
+                                    <td>{tip.message}</td>
+                                    <td className="text-nowrap">{tip.createdBy}</td>
+                                    <td className="text-end text-secondary"><i className="bi bi-chevron-right"></i></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
             </div>
-        </>
-    )
+        </Page>
+    );
 }
 
-export default ListTips
+export default ListTips;
