@@ -5,7 +5,7 @@ module.exports.authorization = async function (req, res, next) {
     try {
         if (req.headers.authorization) {
             let token = req.headers.authorization.split(" ")[1];
-            let val = jwt.decode(token, {});
+            let val = jwt.verify(token, process.env.SECRET_KEY);
             
             const user = await User.findById(val._id).exec();
             if (!user) {
