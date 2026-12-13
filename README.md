@@ -1,5 +1,7 @@
 # Nurse Patient Portal
 
+![Nurse dashboard with alerts, patients and quick actions](screenshot.jpg)
+
 A full-stack web app that connects patients with their nurses between visits. Patients log heart health readings and COVID-19 symptoms and can send an emergency alert. Nurses see alerts, patient vitals and check-ins on one dashboard, and publish daily health tips.
 
 **Live demo:** https://nursepatient.netlify.app
