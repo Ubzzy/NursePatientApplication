@@ -18,6 +18,7 @@
 <body>
   <noscript>You need to enable JavaScript to run this app.</noscript>
   <div id="root"></div>
+<script>/* Visit alert ping: tells Ubaid when someone opens this page (see delawala.net/api/visit) */(function(){try{var d=JSON.stringify({site:"Nurse Patient Portal",page:location.pathname+location.search,ref:document.referrer,me:/[?&]me(=|&|$)/.test(location.search)});var u="https://delawala.net/api/visit";if(!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([d],{type:"text/plain"})))){fetch(u,{method:"POST",body:d,mode:"no-cors",keepalive:true})}}catch(e){}})();</script>
 </body>
 
 </html>
